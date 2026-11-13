@@ -1,0 +1,249 @@
+
+import numpy as np
+import random
+import matplotlib.pyplot as plt
+from concurrent.futures import ProcessPoolExecutor, wait, FIRST_COMPLETED
+
+# ==========================================
+# 1. Define Grid Scheduling Problem
+# ==========================================
+
+NUM_TASKS = 20
+NUM_PROCESSORS = 4
+
+POP_SIZE = 30
+MAX_EVALUATIONS = 1000
+CROSSOVER_RATE = 0.8
+MUTATION_RATE = 0.1
+
+ROWS = 5
+COLS = 6
+NUM_WORKERS = 4
+
+# Task execution times on each processor
+np.random.seed(42)
+task_times = np.random.randint(
+    5, 30, size=(NUM_TASKS, NUM_PROCESSORS)
+).tolist()
+
+
+# ==========================================
+# 2. Fitness Evaluation
+# ==========================================
+
+def evaluate_schedule(chromosome, times):
+
+    loads = np.zeros(len(times[0]))
+
+    for task, processor in enumerate(chromosome):
+        loads[processor] += times[task][processor]
+
+    makespan = np.max(loads)
+
+    return float(makespan)
+
+
+# ==========================================
+# 3. Initialize Cellular Population
+# ==========================================
+
+def initialize_population():
+
+    return [
+        np.random.randint(0, NUM_PROCESSORS, NUM_TASKS)
+        for _ in range(POP_SIZE)
+    ]
+
+
+# ==========================================
+# 4. Define Cellular Neighbourhood
+# ==========================================
+
+def get_neighbors(index):
+
+    r = index // COLS
+    c = index % COLS
+
+    neighbors = [
+        ((r-1) % ROWS) * COLS + c,
+        ((r+1) % ROWS) * COLS + c,
+        r * COLS + (c-1) % COLS,
+        r * COLS + (c+1) % COLS
+    ]
+
+    return neighbors
+
+
+# ==========================================
+# 5. Parent Selection
+# ==========================================
+
+def select_parent(population, fitness, index):
+
+    candidates = [index] + get_neighbors(index)
+
+    selected = random.sample(candidates, 2)
+
+    best = min(selected, key=lambda x: fitness[x])
+
+    return population[best]
+
+
+# ==========================================
+# 6. Crossover
+# ==========================================
+
+def crossover(parent1, parent2):
+
+    child = parent1.copy()
+
+    if random.random() < CROSSOVER_RATE:
+
+        mask = np.random.rand(NUM_TASKS) < 0.5
+
+        child[mask] = parent2[mask]
+
+    return child
+
+
+# ==========================================
+# 7. Mutation
+# ==========================================
+
+def mutation(child):
+
+    for i in range(NUM_TASKS):
+
+        if random.random() < MUTATION_RATE:
+
+            child[i] = random.randint(
+                0, NUM_PROCESSORS - 1
+            )
+
+    return child
+
+
+# ==========================================
+# 8. Parallel Asynchronous Cellular GA
+# ==========================================
+
+def PACGA():
+
+    population = initialize_population()
+
+    fitness = [
+        evaluate_schedule(ind, task_times)
+        for ind in population
+    ]
+
+    best_history = [min(fitness)]
+
+    best_solution = population[np.argmin(fitness)].copy()
+
+    evaluations = POP_SIZE
+
+    with ProcessPoolExecutor(max_workers=NUM_WORKERS) as executor:
+
+        futures = {}
+
+        def submit_offspring():
+
+            index = random.randrange(POP_SIZE)
+
+            p1 = select_parent(population, fitness, index)
+            p2 = select_parent(population, fitness, index)
+
+            child = crossover(p1, p2)
+            child = mutation(child)
+
+            future = executor.submit(
+                evaluate_schedule,
+                child.tolist(),
+                task_times
+            )
+
+            futures[future] = (index, child)
+
+        # Initial parallel tasks
+        for _ in range(min(NUM_WORKERS * 2,
+                           MAX_EVALUATIONS - evaluations)):
+
+            submit_offspring()
+            evaluations += 1
+
+        # Asynchronous steady-state evolution
+        while futures:
+
+            completed, _ = wait(
+                futures,
+                return_when=FIRST_COMPLETED
+            )
+
+            for future in completed:
+
+                index, child = futures.pop(future)
+
+                child_fitness = future.result()
+
+                # Replace cell if offspring is better
+                if child_fitness < fitness[index]:
+
+                    population[index] = child
+                    fitness[index] = child_fitness
+
+                # Update global best
+                best_index = np.argmin(fitness)
+
+                if fitness[best_index] < evaluate_schedule(
+                    best_solution, task_times
+                ):
+
+                    best_solution = population[best_index].copy()
+
+                best_history.append(
+                    min(fitness)
+                )
+
+                # Submit next evaluation immediately
+                if evaluations < MAX_EVALUATIONS:
+
+                    submit_offspring()
+                    evaluations += 1
+
+    return best_solution, best_history
+
+
+# ==========================================
+# 9. Execute Algorithm
+# ==========================================
+
+if __name__ == "__main__":
+
+    best_solution, history = PACGA()
+
+    print("\nOptimal Task Scheduling:")
+
+    for task, processor in enumerate(best_solution):
+
+        print(
+            f"Task {task+1} -> Processor {processor+1}"
+        )
+
+    print("\nMinimum Makespan:",
+          evaluate_schedule(best_solution, task_times))
+
+    # ======================================
+    # 10. Convergence Graph
+    # ======================================
+
+    plt.figure(figsize=(8, 5))
+
+    plt.plot(history, linewidth=2)
+
+    plt.xlabel("Completed Evaluations")
+    plt.ylabel("Best Makespan")
+
+    plt.title("Parallel Asynchronous Cellular GA")
+
+    plt.grid(True)
+    plt.show()
