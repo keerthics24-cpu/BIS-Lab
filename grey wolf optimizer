@@ -1,0 +1,94 @@
+
+import numpy as np
+import matplotlib.pyplot as plt
+
+# 1. Define the Problem
+def objective(x):
+    return np.sum(x**2)
+
+N = 30
+D = 10
+Max_iter = 100
+
+lb = -10
+ub = 10
+
+# 2. Initialize Population
+X = np.random.uniform(lb, ub, (N, D))
+fitness = np.array([objective(x) for x in X])
+
+# 3. Main Optimization Loop
+best_fitness = []
+
+for t in range(Max_iter):
+
+    a = 2 - 2 * t / Max_iter
+
+    # Identify Alpha, Beta and Delta
+    idx = np.argsort(fitness)
+
+    Alpha = X[idx[0]].copy()
+    Beta = X[idx[1]].copy()
+    Delta = X[idx[2]].copy()
+
+    Xnew = np.zeros((N, D))
+
+    # 4. GWO Position Updating
+    for i in range(N):
+
+        A1 = 2*a*np.random.rand(D) - a
+        C1 = 2*np.random.rand(D)
+
+        A2 = 2*a*np.random.rand(D) - a
+        C2 = 2*np.random.rand(D)
+
+        A3 = 2*a*np.random.rand(D) - a
+        C3 = 2*np.random.rand(D)
+
+        D1 = abs(C1*Alpha - X[i])
+        D2 = abs(C2*Beta - X[i])
+        D3 = abs(C3*Delta - X[i])
+
+        X1 = Alpha - A1*D1
+        X2 = Beta - A2*D2
+        X3 = Delta - A3*D3
+
+        Xnew[i] = (X1 + X2 + X3)/3
+
+    # 5. Dimension Learning-Based Simplified Strategy
+    Xnew = np.clip(Xnew, lb, ub)
+
+    for i in range(N):
+
+        k = np.random.randint(N)
+
+        Xdlh = X[i] + np.random.rand(D)*(Xnew[k] - X[i])
+        Xdlh = np.clip(Xdlh, lb, ub)
+
+        if objective(Xdlh) < objective(Xnew[i]):
+            Xnew[i] = Xdlh
+
+    # 6. Evaluate Fitness
+    X = Xnew
+    fitness = np.array([objective(x) for x in X])
+
+    best_fitness.append(np.min(fitness))
+
+    print(f"Iteration {t+1}: Best Fitness = {np.min(fitness):.8f}")
+
+# 7. Output Best Solution
+best_idx = np.argmin(fitness)
+
+print("\nOptimal Solution:")
+print(X[best_idx])
+
+print("\nBest Fitness:")
+print(fitness[best_idx])
+
+# 8. Convergence Curve
+plt.plot(best_fitness, linewidth=2)
+plt.xlabel("Iteration")
+plt.ylabel("Best Fitness")
+plt.title("Improved Grey Wolf Optimizer")
+plt.grid()
+plt.show()
