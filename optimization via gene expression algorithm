@@ -1,0 +1,38 @@
+
+import random
+
+# Objective function
+def fitness(x):
+    return x ** 2
+
+# Generate initial population
+population = [random.uniform(-10, 10) for _ in range(10)]
+
+generations = 50
+
+for generation in range(generations):
+
+    # Selection: Select the best individuals
+    population.sort(key=fitness)
+    parents = population[:5]
+
+    # Crossover: Generate new offspring
+    offspring = []
+    while len(offspring) < 5:
+        p1, p2 = random.sample(parents, 2)
+        child = (p1 + p2) / 2
+        offspring.append(child)
+
+    # Mutation: Introduce random changes
+    for i in range(len(offspring)):
+        if random.random() < 0.2:
+            offspring[i] += random.uniform(-1, 1)
+
+    # Gene expression: Decode genes into candidate solutions
+    population = parents + offspring
+
+# Find best solution
+best = min(population, key=fitness)
+
+print("Best Solution (x):", best)
+print("Minimum Fitness Value:", fitness(best))
