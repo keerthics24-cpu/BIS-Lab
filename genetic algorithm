@@ -1,0 +1,104 @@
+
+import random
+
+# Knapsack problem data
+weights = [2, 3, 4, 5, 9]
+values = [3, 4, 5, 8, 10]
+capacity = 10
+
+# Genetic Algorithm parameters
+population_size = 10
+generations = 50
+mutation_rate = 0.1
+
+# Generate initial population
+def create_population():
+    return [
+        [random.randint(0, 1) for _ in range(len(weights))]
+        for _ in range(population_size)
+    ]
+
+# Fitness function
+def fitness(chromosome):
+    total_weight = sum(
+        chromosome[i] * weights[i]
+        for i in range(len(weights))
+    )
+
+    total_value = sum(
+        chromosome[i] * values[i]
+        for i in range(len(values))
+    )
+
+    if total_weight > capacity:
+        return 0
+
+    return total_value
+
+# Selection
+def selection(population):
+    return max(population, key=fitness)
+
+# Crossover
+def crossover(parent1, parent2):
+    point = random.randint(1, len(weights) - 1)
+
+    child = (
+        parent1[:point] +
+        parent2[point:]
+    )
+
+    return child
+
+# Mutation
+def mutation(chromosome):
+    for i in range(len(chromosome)):
+        if random.random() < mutation_rate:
+            chromosome[i] = 1 - chromosome[i]
+
+    return chromosome
+
+# Initialize population
+population = create_population()
+
+# Genetic Algorithm
+for generation in range(generations):
+
+    new_population = []
+
+    for _ in range(population_size):
+        parent1 = selection(population)
+        parent2 = selection(population)
+
+        child = crossover(parent1, parent2)
+        child = mutation(child)
+
+        new_population.append(child)
+
+    population = new_population
+
+# Find best solution
+best_solution = max(population, key=fitness)
+
+# Calculate total weight and value
+total_weight = sum(
+    best_solution[i] * weights[i]
+    for i in range(len(weights))
+)
+
+total_value = fitness(best_solution)
+
+# Display results
+print("Best Solution:", best_solution)
+print("Selected Items:")
+
+for i in range(len(weights)):
+    if best_solution[i] == 1:
+        print(
+            "Item", i + 1,
+            "Weight:", weights[i],
+            "Value:", values[i]
+        )
+
+print("Total Weight:", total_weight)
+print("Total Value:", total_value)
